@@ -2,7 +2,7 @@
 
 **English** | [中文文档](#中文文档)
 
-A Windows desktop app that turns **real AI-agent sessions** into nodes on a visual flow graph,
+A desktop app that turns **real AI-agent sessions** into nodes on a visual flow graph,
 and the arrows you draw into actual information flow — parallel fan-out, iterative loops with
 agent-decided convergence, conditional branches, and cross-vendor pipelines.
 
@@ -85,7 +85,7 @@ Because the panel speaks the same protocol as the vendor's own desktop app:
 
 ### Prerequisites
 
-- Windows 10/11 (the packaged app is Windows-only for now)
+- Windows 10/11 or macOS. The Windows installer is available in Releases; build the macOS package locally.
 - At least one vendor CLI installed and authenticated:
   - `devin` (Cognition) — uses your existing CLI credentials, no browser dance
   - `codex` (OpenAI) — works with custom providers (e.g. deepseek) configured in `~/.codex/config.toml`,
@@ -103,8 +103,10 @@ done. The panel UI opens; the orchestration server listens on `localhost:4319`.
 npm install
 npm run dev      # development: server :4319 + vite :4320
 
-npm run pack     # production: dist/win-unpacked/trigger-portable.exe (+ NSIS installer)
+npm run pack     # current OS: Windows portable/NSIS; macOS .app and ZIP
 ```
+
+On macOS, use Node.js 22.13+ to build from source. Run `npm run desktop` for the local Electron build or `npm run pack` for a ZIP with Trigger.app. Use an arm64 Node/Electron on Apple Silicon (x64 on Intel). A local package without a Developer ID is for testing; distribution needs signing and notarization. Shell nodes use `/bin/zsh` on macOS and the existing command interpreter on Windows. Prefer passing inputs through the quoted `"$TRIGGER_PROMPT"` environment variable on macOS. The Windows-specific Devin ACP host reset is not available on macOS; restart Devin manually if needed. The desktop shell and shell nodes can be validated without logging in to an agent: run `npm run test:platform` and, after packaging, `node tests/macos-desktop-smoke.mjs path/to/Trigger.app`.
 
 ### Verify your setup end-to-end
 
@@ -209,9 +211,11 @@ Trigger 走第三条路：**每家厂商都暴露（或隐藏）了一个控制�
 
 ## 快速开始
 
+macOS 可以从源码运行：使用 Node.js 22.13+，执行 `npm ci`、`npm run desktop`；`npm run pack` 会按当前平台打包，Windows 保留便携版和 NSIS，macOS 生成含 Trigger.app 的 ZIP。Apple Silicon 使用 arm64 Node/Electron，Intel 使用 x64。macOS 的 Shell 节点走系统 `/bin/zsh`，可通过 `"$TRIGGER_PROMPT"` 读取输入。Devin 的 ACP 宿主重置仍是 Windows 专用。没有签名公证的本地构建仅用于测试。
+
 ### 前置条件
 
-- Windows 10/11（打包版目前仅 Windows）
+- Windows 10/11 或 macOS（Windows 安装包见 Releases，macOS 可本地打包）
 - 至少一家 vendor CLI 已安装并认证：
   - `devin`（Cognition）——直接用 CLI 已有凭据，无浏览器舞蹈
   - `codex`（OpenAI）——支持自定义 provider（如 deepseek），在 `~/.codex/config.toml` 配置后**无需 OpenAI 登录**

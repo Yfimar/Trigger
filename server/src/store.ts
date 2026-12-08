@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync, appendFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
-import { homedir } from 'node:os';
+import { triggerDataDir } from './platform.js';
 import { fileURLToPath } from 'node:url';
 import type { Graph } from './types.js';
 
@@ -8,8 +8,7 @@ import type { Graph } from './types.js';
 // portable build: every launch re-extracts to a NEW random %TEMP% dir, so saved
 // graphs were orphaned with the old extraction — users lost their canvas every
 // single restart. %APPDATA%/trigger/data survives everything.
-const appData = process.env.APPDATA ?? join(homedir(), 'AppData', 'Roaming');
-const dataDir = join(appData, 'trigger', 'data');
+const dataDir = join(triggerDataDir(), 'data');
 const graphsFile = join(dataDir, 'graphs.json');
 const bindingsFile = join(dataDir, 'mcp-bindings.json');
 

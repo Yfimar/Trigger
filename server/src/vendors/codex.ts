@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
+import { accessSync, constants, readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import type { VendorAdapter, TranscriptEntry } from './types.js';
@@ -106,6 +106,25 @@ export const codexVendor: VendorAdapter = {
 
   headless: {
     async resolveBinary(): Promise<string | null> {
+      if (process.platform === 'darwin') {
+        // Finder-launched apps often lack Homebrew in PATH. Prefer a working
+        // PATH entry, then check the standard Homebrew and app-bundle locations.
+        const candidates = [
+          ...(process.env.PATH ?? '').split(':').filter(p => p.startsWith('/')).map(p => join(p, 'codex')),
+          '/opt/homebrew/bin/codex',
+          '/usr/local/bin/codex',
+          '/Applications/Codex.app/Contents/Resources/codex',
+          join(homedir(), 'Applications', 'Codex.app', 'Contents', 'Resources', 'codex'),
+        ];
+        for (const candidate of candidates) {
+          try {
+            accessSync(candidate, constants.X_OK);
+            if (statSync(candidate).isFile()) return candidate;
+          } catch { /* continue */ }
+        }
+        return 'codex';
+      }
+      if (process.platform !== 'win32') return 'codex';
       const localAppData = process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local');
       const binRoot = join(localAppData, 'OpenAI', 'Codex', 'bin');
       for (const hashDir of safeReaddir(binRoot)) {

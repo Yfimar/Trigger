@@ -14,8 +14,9 @@
     "build:all": "npm run build && npm run build:server && npm run build:bundle",
     "start": "tsx server/src/index.ts",
     "desktop": "npm run build:all && electron .",
-    "pack": "npm run build:all && electron-builder --win",
-    "build:bundle": "node build-server-bundle.mjs"
+    "pack": "npm run build:all && electron-builder",
+    "build:bundle": "node build-server-bundle.mjs",
+    "test:platform": "npm run build:server && node --test tests/platform.test.mjs"
   },
   "build": {
     "appId": "com.trigger.panel",
@@ -61,6 +62,12 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Trigger"
+    },
+    "mac": {
+      "target": [
+        "zip"
+      ],
+      "category": "public.app-category.developer-tools"
     }
   },
   "dependencies": {
@@ -68,8 +75,6 @@
     "ws": "8.18.0"
   },
   "devDependencies": {
-    "@esbuild/win32-x64": "0.23.1",
-    "@rollup/rollup-win32-x64-msvc": "4.68.8",
     "@types/express": "4.17.21",
     "@types/node": "22.10.2",
     "@types/react": "18.3.18",
@@ -80,10 +85,15 @@
     "concurrently": "9.1.2",
     "electron": "38.8.6",
     "electron-builder": "^25.1.8",
+    "esbuild": "0.23.1",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "tsx": "4.19.2",
     "typescript": "5.7.2",
     "vite": "6.0.7"
+  },
+  "optionalDependencies": {
+    "@esbuild/win32-x64": "0.23.1",
+    "@rollup/rollup-win32-x64-msvc": "4.68.8"
   }
 }

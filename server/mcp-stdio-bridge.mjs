@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 // trigger MCP stdio bridge — proxies newline-delimited JSON-RPC over stdio
 // to the trigger panel's HTTP MCP endpoint. This is what gets registered in
 // each agent's MCP config: stdio is the one transport every vendor supports.
@@ -15,7 +17,7 @@ import { appendFileSync } from 'node:fs';
 const SESSION_ID = randomUUID();
 
 // traffic log — the agent-side MCP behavior is otherwise invisible
-const LOG = process.env.TRIGGER_BRIDGE_LOG ?? (process.env.TEMP ?? 'C:/Windows/Temp') + '/trigger-bridge.log';
+const LOG = process.env.TRIGGER_BRIDGE_LOG ?? join(tmpdir(), 'trigger-bridge.log');
 function log(dir, text) {
   if (!LOG) return;
   try {

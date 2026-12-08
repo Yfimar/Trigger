@@ -58,7 +58,7 @@ export async function runVendorHeadless(
   return new Promise((resolve, reject) => {
     const child = spawn(binary, args, {
       cwd: opts.workdir,
-      shell: true, // Windows .cmd shims require a shell
+      shell: process.platform === 'win32', // Windows .cmd shims require a shell
       env: { ...process.env, CI: '1' },
     });
 

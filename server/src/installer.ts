@@ -4,8 +4,10 @@ import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import type { Vendor } from './types.js';
 import { execFileSync } from 'node:child_process';
+import { triggerDataDir } from './platform.js';
 
 export function devinCliPath(): string | null {
+  if (process.platform !== 'win32') return null;
   const localAppData = process.env.LOCALAPPDATA ?? join(home(), 'AppData', 'Local');
   const exe = join(localAppData, 'Programs', 'Devin', 'resources', 'app', 'extensions', 'windsurf', 'devin', 'bin', 'devin.exe');
   return existsSync(exe) ? exe : null;
@@ -28,8 +30,7 @@ const skillSource = join(resourcesRoot, 'skill', 'trigger', 'SKILL.md');
 // pointing there dies with the extraction. So the bridge is copied to a
 // permanent runtime home and every MCP registration uses that.
 function stableRuntimeDir(): string {
-  const appData = process.env.APPDATA ?? join(home(), 'AppData', 'Roaming');
-  return join(appData, 'trigger', 'runtime');
+  return join(triggerDataDir(), 'runtime');
 }
 
 export function stableBridgePath(): string {

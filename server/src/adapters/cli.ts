@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { commandShell } from '../platform.js';
 import type { AgentAdapter, AdapterRunContext, AdapterResult } from '../types.js';
 
 // Generic headless-CLI adapter. Each vendor CLI is spawned in non-interactive
@@ -70,7 +71,7 @@ export function makeCliAdapter(kind: 'claude' | 'codex' | 'gemini'): AgentAdapte
         // shell:true is required on Windows because vendor CLIs are .cmd shims.
         const child = spawn(command, args, {
           cwd: ctx.workdir,
-          shell: true,
+          shell: process.platform === 'win32',
           env: { ...process.env, CI: '1' },
         });
 
@@ -145,7 +146,7 @@ export const shellAdapter: AgentAdapter = {
     return new Promise((resolve, reject) => {
       const child = spawn(cmd, {
         cwd: ctx.workdir,
-        shell: true,
+        shell: commandShell(),
         env: { ...process.env, TRIGGER_PROMPT: ctx.prompt },
       });
       let output = '';

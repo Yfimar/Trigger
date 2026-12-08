@@ -1,4 +1,5 @@
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { triggerDataDir } from './platform.js';
 import { existsSync, appendFileSync, mkdirSync, renameSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
@@ -248,8 +249,8 @@ export async function spawnVendorSession(req: SpawnRequest): Promise<SpawnResult
     // (ELECTRON_RUN_AS_NODE propagates through env), which IS a node runtime.
     let spawnBin = binary;
     let spawnArgs = args;
-    let useShell = binary.endsWith('.cmd');
-    if (req.vendor === 'dsh') {
+    let useShell = process.platform === 'win32' && binary.endsWith('.cmd');
+    if (req.vendor === 'dsh' && process.platform === 'win32') {
       const binJs = join(process.env.APPDATA ?? join(homedir(), 'AppData', 'Roaming'), 'npm', 'node_modules', '@deepseek-ai', 'dsh', 'lib', 'bin.js');
       if (existsSync(binJs)) {
         spawnBin = 'node';
@@ -293,8 +294,7 @@ export async function spawnVendorSession(req: SpawnRequest): Promise<SpawnResult
 
 /** the bridge path used inside dsh patch overlays — the stable runtime copy */
 function stableBridgePathForOverlay(): string | undefined {
-  const appData = process.env.APPDATA ?? join(homedir(), 'AppData', 'Roaming');
-  const p = join(appData, 'trigger', 'runtime', 'mcp-stdio-bridge.mjs');
+  const p = join(triggerDataDir(), 'runtime', 'mcp-stdio-bridge.mjs');
   return existsSync(p) ? p : undefined;
 }
 
@@ -356,8 +356,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { antigravityBridgeAvailable } from './antigravityBridge.js';
 
 function triggerConfigPath(): string {
-  const appData = process.env.APPDATA ?? join(homedir(), 'AppData', 'Roaming');
-  return join(appData, 'trigger', 'config.json');
+  return join(triggerDataDir(), 'config.json');
 }
 
 export function loadTriggerConfig(): { devinApiKey?: string; browserAuthedOnce?: boolean } {
@@ -432,6 +431,24 @@ export async function launchAuthFlow(vendor: Vendor, apiKey?: string): Promise<{
   const spec = cmds[vendor];
   if (!spec) return { ok: false, error: vendor + ' 不支持' };
   try {
+    if (process.platform === 'darwin') {
+      // Give Terminal the native login command; pass AppleScript arguments separately.
+      const script = `on run argv
+ tell application "Terminal"
+ activate
+ do script (quoted form of (item 1 of argv) & " login")
+ end tell
+ end run`;
+      const binary = await resolveBinary('codex');
+      return await new Promise((resolve) => {
+        execFile('/usr/bin/osascript', ['-e', script, binary], { timeout: 10000 }, (err) => {
+          resolve(err
+            ? { ok: false, error: '无法打开终端。请在终端手动执行 codex login。' }
+            : { ok: true });
+        });
+      });
+    }
+    if (process.platform !== 'win32') return { ok: false, error: '请在终端手动执行 codex login。' };
     // the auth flow is an interactive TUI that reads raw console keys — pipes
     // can't reach it. launch it in a visible terminal window instead; the user
     // just presses Enter (browser login is the default selection).

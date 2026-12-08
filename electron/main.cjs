@@ -6,7 +6,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const net = require('node:net');
 
-const PORT = 4319;
+const PORT = Number(process.env.TRIGGER_PORT ?? 4319);
 
 // single-instance: without this, every launch spawns another electron whose
 // waitForPort happily attaches to the FIRST server's port — the user ends up
@@ -58,6 +58,11 @@ function startServer() {
   const env = {
     ...process.env,
     TRIGGER_PORT: String(PORT),
+    // Finder does not inherit interactive PATH setup; keep existing precedence.
+    ...(process.platform === 'darwin' ? {
+      PATH: [process.env.PATH, '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin']
+        .filter(Boolean).join(path.delimiter),
+    } : {}),
     // packaged: skill + bridge live outside the bundle so agents can read them
     TRIGGER_RESOURCES: app.isPackaged ? process.resourcesPath : path.join(__dirname, '..'),
   };
@@ -65,12 +70,14 @@ function startServer() {
   // stderr goes to a log file: silent crashes are undebuggable otherwise.
   const logFile = path.join(app.getPath('userData'), 'server.log');
   const fs = require('node:fs');
+  fs.mkdirSync(path.dirname(logFile), { recursive: true });
   const logFd = fs.openSync(logFile, 'a');
   const child = spawn(process.execPath, [entry], {
     env: { ...env, ELECTRON_RUN_AS_NODE: '1' },
     stdio: ['ignore', logFd, logFd],
     windowsHide: true,
   });
+  fs.closeSync(logFd);
   child.on('exit', (code) => {
     console.error(`[trigger] server exited with code ${code}`);
   });

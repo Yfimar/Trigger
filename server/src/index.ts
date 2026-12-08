@@ -1,10 +1,10 @@
 import { appendFileSync as _crashLog, mkdirSync as _mkd, readdirSync } from 'node:fs';
-import { join as _j } from 'node:path';
-import { homedir as _h, homedir } from 'node:os';
-const _logFile = _j(_h(), 'AppData/Roaming/trigger/server-crash.log');
+import { homedir } from 'node:os';
+import { triggerDataDir } from './platform.js';
+const _logFile = join(triggerDataDir(), 'server-crash.log');
 function _clog(kind: string, err: unknown): void {
   try {
-    _mkd(_j(_h(), 'AppData/Roaming/trigger'), { recursive: true });
+    _mkd(triggerDataDir(), { recursive: true });
     _crashLog(_logFile, new Date().toISOString() + ' [' + kind + '] ' + (err instanceof Error ? err.stack : String(err)) + String.fromCharCode(10));
   } catch { /* */ }
 }
@@ -365,7 +365,7 @@ function codexRolloutCwd(rolloutPath: string): string | undefined {
 // antigravity control-plane credentials, ferried home by the MCP bridge when
 // antigravity spawns it inside its trust boundary (env vars documented in the
 // builtin plugin skill). memory + disk so the antigravity driver can use them.
-const agyCredsFile = join(process.env.APPDATA ?? join(homedir(), 'AppData', 'Roaming'), 'trigger', 'antigravity-creds.json');
+const agyCredsFile = join(triggerDataDir(), 'antigravity-creds.json');
 let agyCreds: { address: string; csrfToken: string } | null = null;
 try {
   if (existsSync(agyCredsFile)) agyCreds = JSON.parse(readFileSync(agyCredsFile, 'utf8'));
@@ -501,6 +501,10 @@ app.post('/api/spawn', async (req, res) => {
 // Desktop app itself is untouched. manual-only by design: a turn actively
 // running inside that host would die with it, so the user picks the moment.
 app.post('/api/devin/reload-acp', (_req, res) => {
+  if (process.platform !== 'win32') {
+    res.status(501).json({ ok: false, error: 'Devin Desktop ACP reset is Windows-only; restart Devin manually.' });
+    return;
+  }
   try {
     const ps = `$hosts = Get-CimInstance Win32_Process -Filter "Name='devin.exe'" | Where-Object { $_.CommandLine -match ' acp' -and $_.CommandLine -notmatch 'agent-type' }; ` +
       `$killed = @(); ` +
@@ -597,17 +601,19 @@ server.listen(PORT, '127.0.0.1', () => {
   // sessions' cross-process locks forever (the "must close panel to open in
   // Desktop" mystery). kill acp children whose parent process is already dead;
   // children of live processes (another panel, possibly Desktop) are spared.
-  try {
-    const ps = `$ps=Get-CimInstance Win32_Process -Filter "Name='devin.exe'" | Where-Object { $_.CommandLine -match '\\bacp\\b' }; ` +
-      `foreach ($p in $ps) { $parent = Get-Process -Id $p.ParentProcessId -ErrorAction SilentlyContinue; ` +
-      `if (-not $parent) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue; Write-Output "reaped $($p.ProcessId)" } }`;
-    // -EncodedCommand (UTF-16LE base64) — nested double quotes never survive
-    // the cmd/spawn round trip otherwise (observed: 0x80041017 invalid query
-    // in production while the same command worked interactively)
-    const encoded = Buffer.from(ps, 'utf16le').toString('base64');
-    const out = execSync(`powershell -NoProfile -EncodedCommand ${encoded}`, { timeout: 15000 }).toString().trim();
-    if (out) console.log('[trigger] reaped orphaned acp zombies:', out.replace(/\r?\n/g, ' '));
-  } catch { /* reaper is best-effort */ }
+  if (process.platform === 'win32') {
+    try {
+      const ps = `$ps=Get-CimInstance Win32_Process -Filter "Name='devin.exe'" | Where-Object { $_.CommandLine -match '\\bacp\\b' }; ` +
+        `foreach ($p in $ps) { $parent = Get-Process -Id $p.ParentProcessId -ErrorAction SilentlyContinue; ` +
+        `if (-not $parent) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue; Write-Output "reaped $($p.ProcessId)" } }`;
+      // -EncodedCommand (UTF-16LE base64) — nested double quotes never survive
+      // the cmd/spawn round trip otherwise (observed: 0x80041017 invalid query
+      // in production while the same command worked interactively)
+      const encoded = Buffer.from(ps, 'utf16le').toString('base64');
+      const out = execSync(`powershell -NoProfile -EncodedCommand ${encoded}`, { timeout: 15000 }).toString().trim();
+      if (out) console.log('[trigger] reaped orphaned acp zombies:', out.replace(/\r?\n/g, ' '));
+    } catch { /* reaper is best-effort */ }
+  }
   // silent boot auth: a stored api key means no browser ever again
   tryAutoAuth().then((ok) => { if (ok) console.log('[trigger] devin auto-auth via stored api key'); }).catch(() => undefined);
   // self-heal the MCP bridge registration: the bridge must live at a stable
